@@ -73,6 +73,7 @@ jobs:
           zip -r bookmark-ai-v${VERSION}.zip \
             manifest.json \
             background.js \
+            ai-models.js \
             popup.html \
             popup.js \
             options.html \

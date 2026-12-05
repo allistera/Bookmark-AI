@@ -41,11 +41,14 @@ This is a **Chrome Extension (Manifest v3)** — vanilla JavaScript, no build fr
 
 ### AI provider abstraction
 
-Three providers share a single `analyzeBookmark()` code path in `background.js`, with branching on the stored `provider` setting:
+Four providers share the `callAI()` code path in `background.js`, with branching on the configured provider:
 
-- **Anthropic** — `claude-haiku-4-5-20251001` (hardcoded)
-- **OpenAI** — model configurable in options
+- **Anthropic** — `claude-haiku-5-5`
+- **OpenAI** — defaults to `gpt-6-luna`, selectable in options
+- **Gemini** — defaults to `gemini-3.5-flash-lite`, selectable in options
 - **OpenRouter** — model selectable from dynamic list fetched at settings load
+
+`ai-models.js` shares defaults and saved model replacements between the service worker and settings page.
 
 All API keys and settings are stored in `chrome.storage.sync`.
 

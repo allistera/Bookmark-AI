@@ -32,6 +32,7 @@ jobs:
           zip -r bookmark-ai-${{ steps.version.outputs.version }}.zip \
             manifest.json \
             background.js \
+            ai-models.js \
             popup.html \
             popup.js \
             options.html \

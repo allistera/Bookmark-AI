@@ -1,13 +1,15 @@
+/* global DEFAULT_AI_MODELS, resolveAIModel */
+
 // Default settings
 const DEFAULT_SETTINGS = {
   aiProvider: 'anthropic',
   anthropicApiKey: '',
   openaiApiKey: '',
-  openaiModel: 'gpt-4o',
+  openaiModel: DEFAULT_AI_MODELS.openai,
   openrouterApiKey: '',
   openrouterModel: '',
   geminiApiKey: '',
-  geminiModel: 'gemini-2.5-flash',
+  geminiModel: DEFAULT_AI_MODELS.gemini,
   instapaperUsername: '',
   instapaperPassword: '',
   todoistApiToken: '',
@@ -200,13 +202,13 @@ async function loadSettings() {
 
     document.getElementById('anthropicApiKey').value = settings.anthropicApiKey;
     document.getElementById('openaiApiKey').value = settings.openaiApiKey;
-    setSelectValue(document.getElementById('openaiModel'), settings.openaiModel || 'gpt-4o');
+    setSelectValue(document.getElementById('openaiModel'), resolveAIModel('openai', settings.openaiModel));
     document.getElementById('openrouterApiKey').value = settings.openrouterApiKey;
     // Seed the saved model before the (network-dependent) model list loads, so an
     // auto-save that fires while offline doesn't persist an empty selection.
     setSelectValue(document.getElementById('openrouterModel'), settings.openrouterModel);
     document.getElementById('geminiApiKey').value = settings.geminiApiKey || '';
-    setSelectValue(document.getElementById('geminiModel'), settings.geminiModel || 'gemini-2.5-flash');
+    setSelectValue(document.getElementById('geminiModel'), resolveAIModel('gemini', settings.geminiModel));
     document.getElementById('instapaperUsername').value = settings.instapaperUsername;
     document.getElementById('instapaperPassword').value = settings.instapaperPassword;
     document.getElementById('todoistApiToken').value = settings.todoistApiToken;
