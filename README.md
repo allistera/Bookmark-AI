@@ -140,18 +140,21 @@ Access via: Extension popup → "Extension Settings" link
 
 - **Anthropic (Claude)**  
   - **API key** (required if using Anthropic): Your Claude API key. Must start with `sk-ant-`. Get one at [Anthropic](https://console.anthropic.com/).
+  - **Model**: Claude Haiku 5.5.
 
 - **ChatGPT (OpenAI)**  
   - **API key** (required if using OpenAI): Your OpenAI API key. Must start with `sk-`. Get one at [OpenAI platform](https://platform.openai.com/api-keys).
-  - **Model**: Select your preferred OpenAI model (e.g., GPT-4o, GPT-4o mini, GPT-4 Turbo, GPT-3.5 Turbo).
+  - **Model**: GPT-6 Luna is the default. You can also select GPT-6.2 Sol or GPT-6.2 Astra.
 
 - **Google Gemini**  
   - **API key** (required if using Gemini): Your Gemini API key. Must start with `AIzaSy`. Get one at [Google AI Studio](https://aistudio.google.com/).
-  - **Model**: Select your preferred Gemini model (e.g., Gemini 2.5 Flash, Gemini 2.5 Pro, Gemini 1.5 Flash, Gemini 1.5 Pro).
+  - **Model**: Gemini 3.5 Flash-Lite is the default. You can also select Gemini 4 Hydrogen, Neon, or Carbon. Neon and Carbon require Google's paid API tier.
 
 - **OpenRouter**  
   - **API key** (required if using OpenRouter): Get a key at [openrouter.ai/keys](https://openrouter.ai/keys).  
-  - **Model**: Choose any model from OpenRouter’s list. In Settings, click **Load Models** to fetch the current list, then pick the model you want (e.g. Claude, GPT-4, Llama, etc.).
+  - **Model**: In Settings, click **Load Models** to fetch OpenRouter’s current list, then select a model.
+
+Saved GPT-4o and GPT-4o mini selections move to GPT-6 Luna. GPT-4 and GPT-4 Turbo move to GPT-6.2 Sol. Saved Gemini 1.5 and 2.5 Flash selections move to Gemini 3.5 Flash-Lite, and the corresponding Pro selections move to Gemini 4 Hydrogen.
 
 **Other (optional):**
 

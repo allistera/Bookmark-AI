@@ -14,7 +14,7 @@ Automatically organizes, categorizes, and summarizes your browser bookmarks usin
 Automatically organizes webpage bookmarks into structured folders using AI-powered analysis.
 
 FEATURES
-• Automated Organization — Analyzes page context using Claude, GPT-4, or OpenRouter to file bookmarks into relevant folders.
+• Automated Organization — Analyzes page context using Claude, OpenAI, Gemini, or OpenRouter to file bookmarks into relevant folders.
 • Context Summaries — Generates brief webpage summaries and stores them in the bookmark description.
 • Link Health Audits — Scans your bookmarks to identify broken links, redirects, changed webpage titles, and unvisited stale bookmarks.
 • Direct Integrations — Syncs links to Todoist tasks, Instapaper, Readwise, Raindrop, or macOS/iOS Things.

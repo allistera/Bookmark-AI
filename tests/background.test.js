@@ -7,6 +7,7 @@ import path from 'node:path';
 // eval'd inside a function scope against a stubbed chrome API and the functions under
 // test are returned from that scope.
 const bgScript = fs.readFileSync(path.join(process.cwd(), 'background.js'), 'utf8');
+const aiModelsScript = fs.readFileSync(path.join(process.cwd(), 'ai-models.js'), 'utf8');
 
 const noopEvent = { addListener: () => {} };
 
@@ -31,8 +32,10 @@ beforeEach(() => {
   globalThis.chrome = makeChromeStub();
   bg = eval(`
     (() => {
+      const importScripts = (file) => assert.strictEqual(file, 'ai-models.js');
+      ${aiModelsScript}
       ${bgScript}
-      return { fetchHtmlContent, checkSingleBookmark, extractTitleFromHtml, matchesDomainRule, normalizeUrlForComparison };
+      return { callAI, fetchHtmlContent, checkSingleBookmark, extractTitleFromHtml, matchesDomainRule, normalizeUrlForComparison };
     })()
   `);
 });
@@ -40,6 +43,102 @@ beforeEach(() => {
 afterEach(() => {
   delete globalThis.chrome;
   mock.restoreAll();
+});
+
+describe('callAI model selection', () => {
+  it('uses GPT-6 Luna for new and saved GPT-4o selections', async () => {
+    const fetchMock = mock.method(globalThis, 'fetch', async () => ({
+      ok: true,
+      json: async () => ({ choices: [{ message: { content: 'result' } }] })
+    }));
+
+    for (const openaiModel of [undefined, 'gpt-4o', 'gpt-4o-mini']) {
+      assert.strictEqual(await bg.callAI('prompt', { openaiModel }, 'openai', 256), 'result');
+    }
+
+    assert.strictEqual(fetchMock.mock.calls.length, 3);
+    for (const { arguments: [url, request] } of fetchMock.mock.calls) {
+      assert.strictEqual(url, 'https://api.openai.com/v1/chat/completions');
+      assert.deepStrictEqual(JSON.parse(request.body), {
+        model: 'gpt-6-luna',
+        max_completion_tokens: 256,
+        reasoning_effort: 'none',
+        messages: [{ role: 'user', content: 'prompt' }]
+      });
+    }
+  });
+
+  it('updates retired GPT-4 selections and preserves a supported saved model', async () => {
+    const fetchMock = mock.method(globalThis, 'fetch', async () => ({
+      ok: true,
+      json: async () => ({ choices: [{ message: { content: 'result' } }] })
+    }));
+
+    for (const openaiModel of ['gpt-4', 'gpt-4-turbo', 'gpt-6.2-astra', 'gpt-3.5-turbo']) {
+      await bg.callAI('prompt', { openaiModel }, 'openai', 256);
+    }
+
+    const bodies = fetchMock.mock.calls.map(call => JSON.parse(call.arguments[1].body));
+    assert.deepStrictEqual(bodies.map(body => body.model), ['gpt-6.2-sol', 'gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-3.5-turbo']);
+    for (const body of bodies.slice(0, 3)) {
+      assert.strictEqual(body.reasoning_effort, 'low');
+      assert.strictEqual(body.max_completion_tokens, 4096);
+      assert.strictEqual(body.max_tokens, undefined);
+    }
+    assert.strictEqual(bodies[3].max_tokens, 256);
+    assert.strictEqual(bodies[3].reasoning_effort, undefined);
+  });
+
+  it('updates saved Gemini models and returns visible text across response parts', async () => {
+    const fetchMock = mock.method(globalThis, 'fetch', async () => ({
+      ok: true,
+      json: async () => ({
+        candidates: [{ content: { parts: [{ thought: true, text: 'reasoning' }, { text: 're' }, { text: 'sult' }] } }]
+      })
+    }));
+
+    for (const geminiModel of [undefined, 'gemini-1.5-flash', 'gemini-2.5-flash', 'gemini-1.5-pro', 'gemini-2.5-pro', 'gemini-4-neon']) {
+      assert.strictEqual(await bg.callAI('prompt', { geminiModel }, 'gemini', 256), 'result');
+    }
+
+    const requests = fetchMock.mock.calls.map(({ arguments: [url, request] }) => ({
+      model: new URL(url).pathname.split('/').at(-1).split(':')[0],
+      config: JSON.parse(request.body).generationConfig
+    }));
+    assert.deepStrictEqual(requests.map(request => request.model), [
+      'gemini-3.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.5-flash-lite',
+      'gemini-4-hydrogen', 'gemini-4-hydrogen', 'gemini-4-neon'
+    ]);
+    assert.deepStrictEqual(requests[0].config, { maxOutputTokens: 256 });
+    assert.deepStrictEqual(requests[3].config, { maxOutputTokens: 4096, thinkingConfig: { thinkingLevel: 'LOW' } });
+  });
+
+  it('uses Claude Haiku 5.5 without consuming the response budget on thinking', async () => {
+    const fetchMock = mock.method(globalThis, 'fetch', async () => ({
+      ok: true,
+      json: async () => ({ content: [{ type: 'text', text: 'result' }] })
+    }));
+
+    assert.strictEqual(await bg.callAI('prompt', {}, 'anthropic', 256), 'result');
+    assert.deepStrictEqual(JSON.parse(fetchMock.mock.calls[0].arguments[1].body), {
+      model: 'claude-haiku-5-5',
+      max_tokens: 256,
+      thinking: { type: 'disabled' },
+      messages: [{ role: 'user', content: 'prompt' }]
+    });
+  });
+
+  it('keeps the exact model selected from OpenRouter', async () => {
+    const fetchMock = mock.method(globalThis, 'fetch', async () => ({
+      ok: true,
+      json: async () => ({ choices: [{ message: { content: 'result' } }] })
+    }));
+
+    assert.strictEqual(await bg.callAI('prompt', { openrouterModel: 'openai/gpt-4o' }, 'openrouter', 256), 'result');
+    const [url, request] = fetchMock.mock.calls[0].arguments;
+    assert.strictEqual(url, 'https://openrouter.ai/api/v1/chat/completions');
+    assert.strictEqual(JSON.parse(request.body).model, 'openai/gpt-4o');
+  });
 });
 
 /** Minimal Response-like object; `body` is omitted so readTextUpTo falls back to text(). */

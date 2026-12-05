@@ -1,3 +1,6 @@
+/* global DEFAULT_AI_MODELS, resolveAIModel */
+importScripts('ai-models.js');
+
 const USER_AGENT = 'Mozilla/5.0 (compatible; Bookmark-AI/1.0)';
 
 // Chrome assigns fixed IDs to the built-in bookmark containers, but they can differ by browser/profile
@@ -316,7 +319,7 @@ async function fetchHtmlContent(url, maxChars = 8000) {
  * Calls the configured AI provider and returns the raw response text.
  * @param {string} prompt - The prompt to send
  * @param {object} settings - User settings from chrome.storage.sync
- * @param {string} provider - 'anthropic' | 'openai' | 'openrouter'
+ * @param {string} provider - 'anthropic' | 'openai' | 'openrouter' | 'gemini'
  * @param {number} [maxTokens=1024] - Maximum tokens in response
  * @returns {Promise<string>} Raw response text from the AI
  */
@@ -327,6 +330,14 @@ async function callAI(prompt, settings, provider, maxTokens = 1024) {
 
   try {
     if (provider === 'openai') {
+      const model = resolveAIModel('openai', settings.openaiModel);
+      let outputConfig = { max_tokens: maxTokens };
+      if (model === DEFAULT_AI_MODELS.openai) {
+        outputConfig = { max_completion_tokens: maxTokens, reasoning_effort: 'none' };
+      } else if (model === 'gpt-6.2-sol' || model === 'gpt-6.2-astra') {
+        // These models share the completion budget between reasoning and visible text.
+        outputConfig = { max_completion_tokens: Math.max(maxTokens, 4096), reasoning_effort: 'low' };
+      }
       let response;
       try {
         response = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -336,8 +347,8 @@ async function callAI(prompt, settings, provider, maxTokens = 1024) {
             'Authorization': `Bearer ${settings.openaiApiKey}`
           },
           body: JSON.stringify({
-            model: settings.openaiModel || 'gpt-4o',
-            max_tokens: maxTokens,
+            model,
+            ...outputConfig,
             messages: [{ role: 'user', content: prompt }]
           }),
           signal: controller.signal
@@ -399,7 +410,12 @@ async function callAI(prompt, settings, provider, maxTokens = 1024) {
     } else if (provider === 'gemini') {
       let response;
       try {
-        const model = settings.geminiModel || 'gemini-2.5-flash';
+        const model = resolveAIModel('gemini', settings.geminiModel);
+        const generationConfig = { maxOutputTokens: maxTokens };
+        if (model.startsWith('gemini-4-')) {
+          generationConfig.thinkingConfig = { thinkingLevel: 'LOW' };
+          generationConfig.maxOutputTokens = Math.max(maxTokens, 4096);
+        }
         response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
           method: 'POST',
           headers: {
@@ -415,9 +431,7 @@ async function callAI(prompt, settings, provider, maxTokens = 1024) {
                 ]
               }
             ],
-            generationConfig: {
-              maxOutputTokens: maxTokens
-            }
+            generationConfig
           }),
           signal: controller.signal
         });
@@ -433,7 +447,9 @@ async function callAI(prompt, settings, provider, maxTokens = 1024) {
       }
 
       const data = await response.json();
-      const responseText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+      const responseText = data.candidates?.[0]?.content?.parts
+        ?.filter(part => !part.thought && typeof part.text === 'string')
+        .map(part => part.text).join('');
       if (!responseText) {
         console.error('No content in Gemini response:', JSON.stringify(data));
         throw new Error('No content in Gemini response');
@@ -451,8 +467,9 @@ async function callAI(prompt, settings, provider, maxTokens = 1024) {
             'anthropic-dangerous-direct-browser-access': 'true'
           },
           body: JSON.stringify({
-            model: 'claude-haiku-4-5-20251001',
+            model: DEFAULT_AI_MODELS.anthropic,
             max_tokens: maxTokens,
+            thinking: { type: 'disabled' },
             messages: [{ role: 'user', content: prompt }]
           }),
           signal: controller.signal
@@ -763,11 +780,11 @@ async function handleAnalyzeBookmark({ url, title, saveToInstapaper: saveToInsta
       aiProvider: 'anthropic',
       anthropicApiKey: '',
       openaiApiKey: '',
-      openaiModel: 'gpt-4o',
+      openaiModel: DEFAULT_AI_MODELS.openai,
       openrouterApiKey: '',
       openrouterModel: '',
       geminiApiKey: '',
-      geminiModel: 'gemini-2.5-flash',
+      geminiModel: DEFAULT_AI_MODELS.gemini,
       instapaperUsername: '',
       instapaperPassword: '',
       todoistApiToken: '',
@@ -1138,11 +1155,11 @@ async function getAIConfig() {
     aiProvider: 'anthropic',
     anthropicApiKey: '',
     openaiApiKey: '',
-    openaiModel: 'gpt-4o',
+    openaiModel: DEFAULT_AI_MODELS.openai,
     openrouterApiKey: '',
     openrouterModel: '',
     geminiApiKey: '',
-    geminiModel: 'gemini-2.5-flash',
+    geminiModel: DEFAULT_AI_MODELS.gemini,
     domainRules: []
   });
 
