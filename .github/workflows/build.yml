@@ -1,8 +1,5 @@
 name: Build Extension
 
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-
 on:
   push:
     branches: [main]
@@ -19,7 +16,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Get version from manifest
         id: version
@@ -46,7 +43,7 @@ jobs:
             -x '*.DS_Store'
 
       - name: Upload extension artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: bookmark-ai-${{ steps.version.outputs.version }}
           path: bookmark-ai-${{ steps.version.outputs.version }}.zip
@@ -54,7 +51,7 @@ jobs:
 
       - name: Upload to release
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v3
         with:
           files: bookmark-ai-${{ steps.version.outputs.version }}.zip
         env:
